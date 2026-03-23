@@ -1,0 +1,1116 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width,initial-scale=1.0"/>
+<title>Matter Insight Engine</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='6' fill='%231c1c1a'/><text x='16' y='22' text-anchor='middle' font-family='Georgia' font-size='16' fill='white'>M</text></svg>"/>
+<link rel="preconnect" href="https://fonts.googleapis.com"/>
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin/>
+<link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@400;500&family=DM+Sans:wght@300;400;500&family=JetBrains+Mono:wght@400&display=swap" rel="stylesheet"/>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/d3/7.8.5/d3.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.5.28/jspdf.plugin.autotable.min.js"></script>
+<style>
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+:root{
+  --bg:#fafaf8;--bg2:#f3f2ed;--bg3:#eae9e2;--bg4:#e0dfd7;
+  --border:rgba(0,0,0,0.08);--border-mid:rgba(0,0,0,0.15);--border-hi:rgba(0,0,0,0.25);
+  --text:#1c1c1a;--text2:#5c5c56;--text3:#9a9a90;
+  --accent:#1c1c1a;
+  --blue-bg:#e8f0fb;--blue-text:#1a56b0;
+  --purple-bg:#f0eeff;--purple-text:#5040c0;
+  --green-bg:#e8f5ee;--green-text:#1a7a42;
+  --amber-bg:#fdf3e0;--amber-text:#8a5a00;
+  --red-bg:#fdeaea;--red-text:#b02020;
+  --teal-bg:#e0f5f3;--teal-text:#0d7a72;
+  --r:8px;--rl:12px;
+  --font-d:'Playfair Display',Georgia,serif;
+  --font:'DM Sans',system-ui,sans-serif;
+  --font-mono:'JetBrains Mono','Fira Mono',monospace;
+}
+html.dark{
+  --bg:#16161a;--bg2:#1e1e24;--bg3:#26262e;--bg4:#2e2e38;
+  --border:rgba(255,255,255,0.08);--border-mid:rgba(255,255,255,0.14);--border-hi:rgba(255,255,255,0.22);
+  --text:#e8e8e0;--text2:#909088;--text3:#606060;--accent:#e8e8e0;
+  --blue-bg:#0a1f40;--blue-text:#6da8f0;
+  --purple-bg:#1a1540;--purple-text:#a090f0;
+  --green-bg:#0a2818;--green-text:#6dcf90;
+  --amber-bg:#281800;--amber-text:#e0a840;
+  --red-bg:#280a0a;--red-text:#f08080;
+  --teal-bg:#061e1c;--teal-text:#40c8c0;
+}
+html{font-size:15px}
+body{font-family:var(--font);background:var(--bg3);color:var(--text);min-height:100vh;line-height:1.6}
+::-webkit-scrollbar{width:4px;height:4px}
+::-webkit-scrollbar-thumb{background:var(--border-mid);border-radius:99px}
+::-webkit-scrollbar-track{background:transparent}
+
+/* Layout */
+.shell{display:flex;min-height:100vh}
+.sidebar{width:272px;flex-shrink:0;background:var(--bg2);border-right:.5px solid var(--border);
+  padding:1.25rem 1rem;display:flex;flex-direction:column;gap:1rem;
+  position:sticky;top:0;height:100vh;overflow-y:auto}
+.main{flex:1;min-width:0;display:flex;flex-direction:column}
+.topbar{background:var(--bg);border-bottom:.5px solid var(--border);
+  padding:.8rem 1.5rem;display:flex;align-items:center;justify-content:space-between;
+  gap:1rem;flex-shrink:0}
+.content{flex:1;overflow-y:auto;background:var(--bg)}
+
+/* Typography */
+.wordmark{font-family:var(--font-d);font-size:1rem;font-weight:400;letter-spacing:-.2px;line-height:1.2}
+.wordmark em{font-style:normal;opacity:.4;font-size:.85em}
+.field-label{font-size:.65rem;font-weight:500;text-transform:uppercase;letter-spacing:.08em;color:var(--text3);display:block;margin-bottom:.3rem}
+h2.topbar-title{font-family:var(--font-d);font-size:1rem;font-weight:400}
+
+/* Inputs */
+input[type=password],input[type=text],input.inp{
+  width:100%;padding:6px 9px;font-size:.78rem;border:.5px solid var(--border-mid);
+  border-radius:var(--r);background:var(--bg);color:var(--text);font-family:var(--font);
+  transition:border-color .12s}
+input:focus{outline:none;border-color:var(--blue-text)}
+input.mono{font-family:var(--font-mono)}
+textarea.inp{width:100%;padding:7px 9px;font-size:.75rem;line-height:1.6;
+  border:.5px solid var(--border-mid);border-radius:var(--r);background:var(--bg);
+  color:var(--text);font-family:var(--font);resize:vertical;min-height:60px}
+textarea.inp:focus{outline:none;border-color:var(--blue-text)}
+select.inp{width:100%;padding:6px 9px;font-size:.78rem;border:.5px solid var(--border-mid);
+  border-radius:var(--r);background:var(--bg);color:var(--text);font-family:var(--font)}
+
+/* Buttons */
+.btn{display:inline-flex;align-items:center;gap:5px;padding:6px 13px;font-size:.75rem;
+  font-weight:500;border-radius:var(--r);border:.5px solid var(--border-mid);
+  background:var(--bg2);color:var(--text2);cursor:pointer;font-family:var(--font);
+  transition:background .12s,color .12s;white-space:nowrap}
+.btn:hover{background:var(--bg3);color:var(--text)}
+.btn:disabled{opacity:.35;cursor:not-allowed}
+.btn-primary{background:var(--accent);color:var(--bg);border-color:var(--accent)}
+.btn-primary:hover{opacity:.85;background:var(--accent);color:var(--bg)}
+.btn-full{width:100%;justify-content:center}
+.btn-pill{border-radius:99px;padding:4px 12px;font-size:.72rem}
+.btn-pill.active{background:var(--accent);color:var(--bg);border-color:var(--accent)}
+
+/* Upload zone */
+.upload-zone{border:.5px dashed var(--border-mid);border-radius:var(--r);
+  padding:.6rem .8rem;cursor:pointer;transition:background .12s;background:var(--bg);
+  position:relative}
+.upload-zone:hover{background:var(--bg3)}
+.upload-zone input[type=file]{position:absolute;inset:0;opacity:0;cursor:pointer;width:100%;height:100%}
+.uz-title{font-size:.75rem;font-weight:500;color:var(--text)}
+.uz-sub{font-size:.67rem;color:var(--text3);margin-top:1px}
+.uz-file{font-size:.67rem;color:var(--green-text);font-family:var(--font-mono);
+  white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-top:3px}
+
+/* Matters list */
+.matter-item{display:flex;align-items:center;justify-content:space-between;
+  padding:5px 9px;border-radius:var(--r);cursor:pointer;font-size:.78rem;
+  transition:background .12s;border:.5px solid transparent}
+.matter-item:hover{background:var(--bg3)}
+.matter-item.active{background:var(--bg);border-color:var(--border-mid);font-weight:500}
+.matter-del{opacity:0;font-size:.7rem;color:var(--red-text);cursor:pointer;padding:2px;background:none;border:none}
+.matter-item:hover .matter-del{opacity:1}
+
+/* Status bar */
+.status-bar{font-size:.72rem;color:var(--text3);min-height:14px;line-height:1.4}
+.model-badge{font-family:var(--font-mono);font-size:.62rem;padding:2px 6px;border-radius:99px;
+  background:var(--teal-bg);color:var(--teal-text);display:inline-block;margin-left:5px}
+
+/* Metrics */
+.metrics{display:grid;grid-template-columns:repeat(6,1fr);gap:6px;
+  padding:.8rem 1.5rem;background:var(--bg2);border-bottom:.5px solid var(--border)}
+.metric{display:flex;flex-direction:column}
+.metric-val{font-family:var(--font-d);font-size:1.4rem;font-weight:400;line-height:1}
+.metric-lbl{font-size:.62rem;text-transform:uppercase;letter-spacing:.05em;color:var(--text3);margin-top:2px}
+
+/* Tabs */
+.tab-bar{display:flex;border-bottom:.5px solid var(--border);background:var(--bg);
+  overflow-x:auto;flex-shrink:0;padding:0 .5rem}
+.tab-bar::-webkit-scrollbar{height:2px}
+.tab-btn{padding:8px 14px;font-size:.75rem;color:var(--text3);border-bottom:2px solid transparent;
+  margin-bottom:-.5px;white-space:nowrap;cursor:pointer;background:none;border-top:none;
+  border-left:none;border-right:none;font-family:var(--font);transition:color .12s}
+.tab-btn:hover:not(.active){color:var(--text2)}
+.tab-btn.active{color:var(--text);border-bottom-color:var(--accent);font-weight:500}
+.tab-panel{display:none;padding:1.25rem 1.5rem}
+.tab-panel.active{display:block}
+
+/* Badges */
+.badge{display:inline-flex;align-items:center;padding:2px 7px;border-radius:99px;
+  font-size:.65rem;font-weight:500;white-space:nowrap}
+.b-disputed{background:var(--red-bg);color:var(--red-text)}
+.b-agreed{background:var(--green-bg);color:var(--green-text)}
+.b-unclear{background:var(--amber-bg);color:var(--amber-text)}
+.b-plaintiff{background:var(--blue-bg);color:var(--blue-text)}
+.b-defendant{background:var(--purple-bg);color:var(--purple-text)}
+.b-both{background:var(--bg3);color:var(--text2)}
+
+/* Table */
+.fact-table{width:100%;border-collapse:collapse;font-size:.78rem}
+.fact-table th{text-align:left;font-size:.62rem;font-weight:500;text-transform:uppercase;
+  letter-spacing:.07em;color:var(--text3);padding:5px 9px;border-bottom:.5px solid var(--border)}
+.fact-table td{padding:8px 9px;border-bottom:.5px solid var(--border);vertical-align:top;line-height:1.5}
+.fact-table tr.fact-row:hover td{background:var(--bg2);cursor:pointer}
+.fact-table tr.fact-row.selected td{background:var(--blue-bg)}
+
+/* Detail panel */
+.detail-panel{border-top:.5px solid var(--border);margin-top:1rem;padding-top:1rem;display:none}
+.detail-panel.open{display:block}
+.ev-icon-s{color:var(--green-text)}
+.ev-icon-h{color:var(--red-text)}
+.ev-icon-n{color:var(--text3)}
+
+/* Score bars */
+.score-track{height:5px;background:var(--bg4);border-radius:99px;overflow:hidden;margin-top:3px}
+.score-fill{height:100%;border-radius:99px;transition:width .7s cubic-bezier(.4,0,.2,1)}
+.score-fill-blue{background:var(--blue-text)}
+.score-fill-purple{background:var(--purple-text)}
+
+/* Chat */
+.chat-wrap{display:flex;flex-direction:column;height:500px;border:.5px solid var(--border);
+  border-radius:var(--rl);overflow:hidden;background:var(--bg)}
+.chat-msgs{flex:1;overflow-y:auto;padding:1rem;display:flex;flex-direction:column;gap:.65rem}
+.chat-msg{display:flex;gap:8px;align-items:flex-start}
+.chat-msg.user{flex-direction:row-reverse}
+.chat-avatar{width:24px;height:24px;border-radius:50%;flex-shrink:0;display:flex;
+  align-items:center;justify-content:center;font-size:.6rem;font-weight:600;
+  border:.5px solid var(--border);background:var(--bg3);color:var(--text2)}
+.chat-avatar.ai{background:var(--accent);color:var(--bg);border-color:var(--accent)}
+.chat-bubble{max-width:82%;font-size:.77rem;line-height:1.65;padding:8px 12px;
+  border-radius:var(--rl);border:.5px solid var(--border);background:var(--bg2);color:var(--text)}
+.chat-msg.user .chat-bubble{background:var(--accent);color:var(--bg);border-color:var(--accent)}
+.chat-qp{display:flex;flex-wrap:wrap;gap:4px;padding:0 .75rem .5rem}
+.chat-input-row{display:flex;gap:6px;padding:.6rem .75rem;border-top:.5px solid var(--border);background:var(--bg2)}
+.thinking-dot{display:inline-block;width:5px;height:5px;border-radius:50%;
+  background:var(--text3);animation:pulse 1.2s ease-in-out infinite}
+.thinking-dot:nth-child(2){animation-delay:.2s}
+.thinking-dot:nth-child(3){animation-delay:.4s}
+@keyframes pulse{0%,80%,100%{opacity:.3;transform:scale(.85)}40%{opacity:1;transform:scale(1)}}
+
+/* Cards */
+.card{background:var(--bg2);border-radius:var(--rl);border:.5px solid var(--border);padding:1rem 1.1rem}
+.scorecard-grid{display:grid;grid-template-columns:1fr 1fr;gap:1rem}
+
+/* Missing / gaps */
+.gap-item{display:flex;gap:10px;padding:10px 12px;background:var(--amber-bg);
+  border-radius:var(--r);border-left:3px solid var(--amber-text);margin-bottom:.6rem}
+.prec-item{padding:10px 12px;background:var(--purple-bg);border-radius:var(--r);
+  border-left:3px solid var(--purple-text);margin-bottom:.6rem}
+
+/* Draft */
+.draft-output{white-space:pre-wrap;font-family:var(--font);font-size:.8rem;line-height:1.75;
+  background:var(--bg2);border-radius:var(--r);padding:1rem 1.1rem;
+  border:.5px solid var(--border);max-height:380px;overflow-y:auto;color:var(--text)}
+
+/* Warn */
+.warn{background:var(--amber-bg);border:.5px solid var(--amber-text);border-radius:var(--r);
+  padding:7px 10px;font-size:.68rem;color:var(--amber-text);line-height:1.4}
+
+/* Empty state */
+.empty{text-align:center;padding:2.5rem 1rem;color:var(--text3);font-size:.8rem}
+
+/* Timeline tooltip */
+#tl-tooltip{position:absolute;pointer-events:none;opacity:0;background:var(--bg);
+  border:.5px solid var(--border-mid);border-radius:var(--r);padding:7px 11px;
+  font-size:.73rem;max-width:200px;z-index:100;transition:opacity .15s}
+
+/* Graph */
+#graph-svg .node circle{cursor:grab}
+#graph-svg .link{stroke-opacity:.7}
+
+/* Responsive */
+@media(max-width:720px){
+  .shell{flex-direction:column}
+  .sidebar{width:100%;height:auto;position:static}
+  .metrics{grid-template-columns:repeat(3,1fr)}
+  .scorecard-grid{grid-template-columns:1fr}
+}
+hr.div{border:none;border-top:.5px solid var(--border);margin:.25rem 0}
+a.hint{font-size:.68rem;color:var(--blue-text);text-decoration:none}
+a.hint:hover{text-decoration:underline}
+</style>
+</head>
+<body>
+<div id="tl-tooltip"></div>
+
+<div class="shell">
+
+<!-- ═══ SIDEBAR ═══ -->
+<aside class="sidebar">
+  <div class="wordmark">Matter Insight <em>Engine</em></div>
+
+  <div>
+    <span class="field-label">Saved matters</span>
+    <div id="matter-list" style="display:flex;flex-direction:column;gap:3px;margin-bottom:6px"></div>
+    <button class="btn" style="font-size:.72rem;gap:4px;padding:4px 8px" onclick="newMatter()">+ New matter</button>
+  </div>
+
+  <hr class="div"/>
+
+  <div>
+    <label class="field-label" for="api-key">Groq API key</label>
+    <input class="mono" type="password" id="api-key" placeholder="gsk_…" oninput="store.setApiKey(this.value)"/>
+    <a class="hint" href="https://console.groq.com/keys" target="_blank" style="display:block;margin-top:4px">Get free key at console.groq.com ↗</a>
+  </div>
+
+  <div>
+    <label class="field-label" for="matter-name">Matter name</label>
+    <input type="text" id="matter-name" placeholder="e.g. Smith v Jones"/>
+  </div>
+
+  <div id="upload-pleadings">
+    <span class="field-label">Pleadings</span>
+    <div class="upload-zone" onclick="triggerUpload('pleadings')">
+      <input type="file" id="file-pleadings" accept=".pdf,.txt,.docx,.md" multiple onchange="handleFiles('pleadings',this.files)"/>
+      <div class="uz-title">Upload files</div>
+      <div class="uz-sub">PDF · TXT · DOCX · MD</div>
+      <div id="files-pleadings"></div>
+    </div>
+    <textarea class="inp" id="txt-pleadings" rows="2" placeholder="Or paste text…" style="margin-top:4px"></textarea>
+  </div>
+
+  <div>
+    <span class="field-label">Defence</span>
+    <div class="upload-zone" onclick="triggerUpload('defence')">
+      <input type="file" id="file-defence" accept=".pdf,.txt,.docx,.md" multiple onchange="handleFiles('defence',this.files)"/>
+      <div class="uz-title">Upload files</div>
+      <div class="uz-sub">PDF · TXT · DOCX · MD</div>
+      <div id="files-defence"></div>
+    </div>
+    <textarea class="inp" id="txt-defence" rows="2" placeholder="Or paste text…" style="margin-top:4px"></textarea>
+  </div>
+
+  <div>
+    <span class="field-label">Document collection</span>
+    <div class="upload-zone" onclick="triggerUpload('docs')">
+      <input type="file" id="file-docs" accept=".pdf,.txt,.docx,.md" multiple onchange="handleFiles('docs',this.files)"/>
+      <div class="uz-title">Upload files</div>
+      <div class="uz-sub">PDF · TXT · DOCX · MD</div>
+      <div id="files-docs"></div>
+    </div>
+    <textarea class="inp" id="txt-docs" rows="2" placeholder="Correspondence, affidavits…" style="margin-top:4px"></textarea>
+  </div>
+
+  <button class="btn btn-primary btn-full" id="run-btn" onclick="runAnalysis()">Analyse matter</button>
+  <div class="status-bar" id="status-bar"></div>
+  <div class="warn" style="margin-top:auto">Machine-assisted draft only. Verify all outputs before relying on them.</div>
+</aside>
+
+<!-- ═══ MAIN ═══ -->
+<div class="main">
+
+  <!-- Topbar -->
+  <div class="topbar">
+    <div style="display:flex;align-items:center;gap:10px">
+      <h2 class="topbar-title" id="topbar-title">Matter analysis</h2>
+      <span class="model-badge" id="model-badge" style="display:none"></span>
+    </div>
+    <div style="display:flex;gap:6px;align-items:center">
+      <button class="btn" onclick="doExportCSV()">CSV</button>
+      <button class="btn" onclick="doExportPDF()">PDF report</button>
+      <button class="btn" id="dark-btn" onclick="toggleDark()" title="Toggle theme">☾</button>
+      <button class="btn" onclick="store.clearStatus();renderStatus()">✕</button>
+    </div>
+  </div>
+
+  <!-- Metrics -->
+  <div class="metrics" id="metrics-bar">
+    <div class="metric"><div class="metric-val" id="m-total">—</div><div class="metric-lbl">Facts</div></div>
+    <div class="metric"><div class="metric-val" id="m-disputed" style="color:var(--red-text)">—</div><div class="metric-lbl">Disputed</div></div>
+    <div class="metric"><div class="metric-val" id="m-agreed" style="color:var(--green-text)">—</div><div class="metric-lbl">Agreed</div></div>
+    <div class="metric"><div class="metric-val" id="m-missing" style="color:var(--amber-text)">—</div><div class="metric-lbl">Gaps</div></div>
+    <div class="metric"><div class="metric-val" id="m-plaintiff" style="color:var(--blue-text)">—</div><div class="metric-lbl">Plaintiff</div></div>
+    <div class="metric"><div class="metric-val" id="m-defendant" style="color:var(--purple-text)">—</div><div class="metric-lbl">Defendant</div></div>
+  </div>
+
+  <!-- Tab bar -->
+  <div class="tab-bar" id="tab-bar">
+    <button class="tab-btn active" data-tab="briefing">Briefing</button>
+    <button class="tab-btn" data-tab="facts">Fact matrix</button>
+    <button class="tab-btn" data-tab="scorecard">Scorecard</button>
+    <button class="tab-btn" data-tab="timeline">Timeline</button>
+    <button class="tab-btn" data-tab="graph">Conflict graph</button>
+    <button class="tab-btn" data-tab="crossex">Cross-exam</button>
+    <button class="tab-btn" data-tab="missing">Gaps</button>
+    <button class="tab-btn" data-tab="precedent">Precedent gaps</button>
+    <button class="tab-btn" data-tab="drafts">Draft letters</button>
+    <button class="tab-btn" data-tab="defensibility">Defensibility</button>
+    <button class="tab-btn" data-tab="chat">Strategy chat</button>
+  </div>
+
+  <!-- Tab content -->
+  <div class="content">
+
+    <div id="tab-briefing" class="tab-panel active">
+      <div id="briefing-text" style="font-family:var(--font-d);font-size:.9rem;line-height:1.8;color:var(--text2);font-style:italic">
+        Run analysis to generate the executive briefing.
+      </div>
+    </div>
+
+    <div id="tab-facts" class="tab-panel">
+      <div style="display:flex;gap:5px;margin-bottom:.75rem;flex-wrap:wrap" id="fact-filters">
+        <button class="btn btn-pill active" data-filter="all">All</button>
+        <button class="btn btn-pill" data-filter="Disputed">Disputed</button>
+        <button class="btn btn-pill" data-filter="Agreed">Agreed</button>
+        <button class="btn btn-pill" data-filter="Unclear">Unclear</button>
+      </div>
+      <div style="overflow-x:auto" id="fact-table-wrap"><div class="empty">No facts extracted yet.</div></div>
+      <div class="detail-panel" id="detail-panel">
+        <div style="display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:.75rem;gap:1rem">
+          <div id="detail-fact" style="font-family:var(--font-d);font-size:.95rem;font-weight:500;line-height:1.4"></div>
+          <button class="btn" style="padding:3px 8px;font-size:.7rem;flex-shrink:0" onclick="closeDetail()">✕</button>
+        </div>
+        <div id="detail-meta" style="display:flex;gap:5px;flex-wrap:wrap;margin-bottom:.75rem"></div>
+        <div style="font-size:.65rem;font-weight:500;text-transform:uppercase;letter-spacing:.07em;color:var(--text3);margin-bottom:.4rem">Evidence</div>
+        <ul id="detail-evidence" style="list-style:none;display:flex;flex-direction:column;gap:5px"></ul>
+        <div style="font-size:.65rem;font-weight:500;text-transform:uppercase;letter-spacing:.07em;color:var(--text3);margin:.75rem 0 .3rem">Notes</div>
+        <div id="detail-notes" style="font-size:.78rem;color:var(--text2);line-height:1.6"></div>
+        <div style="display:flex;gap:6px;margin-top:.9rem;flex-wrap:wrap">
+          <button class="btn" onclick="askAboutFact()">Ask AI about this ↗</button>
+          <button class="btn" onclick="crossExFact()">Cross-exam questions ↗</button>
+        </div>
+      </div>
+    </div>
+
+    <div id="tab-scorecard" class="tab-panel">
+      <div class="scorecard-grid" id="scorecard-content"><div class="empty">Run analysis to generate the scorecard.</div></div>
+    </div>
+
+    <div id="tab-timeline" class="tab-panel">
+      <div id="timeline-legend" style="display:flex;gap:1rem;flex-wrap:wrap;margin-bottom:.75rem;font-size:.7rem;color:var(--text3)"></div>
+      <div style="position:relative"><svg id="timeline-svg" style="width:100%;overflow:visible"></svg></div>
+      <div id="timeline-list" style="margin-top:1.5rem;display:grid;grid-template-columns:1fr 1fr;gap:4px"></div>
+    </div>
+
+    <div id="tab-graph" class="tab-panel">
+      <div id="graph-legend" style="display:flex;gap:1rem;flex-wrap:wrap;margin-bottom:.5rem;font-size:.7rem;color:var(--text3)"></div>
+      <p style="font-size:.7rem;color:var(--text3);margin-bottom:.5rem">Drag nodes to rearrange.</p>
+      <svg id="graph-svg" style="width:100%;border-radius:var(--rl);background:var(--bg2)"></svg>
+    </div>
+
+    <div id="tab-crossex" class="tab-panel">
+      <p style="font-size:.78rem;color:var(--text2);margin-bottom:1rem">Select a fact, then generate cross-examination questions for the opposing witness.</p>
+      <div style="display:flex;gap:6px;margin-bottom:1rem">
+        <select class="inp" id="cx-fact-select" style="flex:1"><option value="">Select a fact…</option></select>
+        <button class="btn btn-primary" id="cx-btn" onclick="genCrossEx()">Generate</button>
+      </div>
+      <div id="cx-selected" style="display:none;margin-bottom:.75rem;padding:10px 12px;background:var(--blue-bg);border-radius:var(--r);font-size:.78rem;color:var(--blue-text);border:.5px solid var(--blue-text)"></div>
+      <div id="cx-output" style="display:flex;flex-direction:column;gap:.5rem"></div>
+    </div>
+
+    <div id="tab-missing" class="tab-panel">
+      <div id="missing-content"><div class="empty">Run analysis to generate gap analysis.</div></div>
+    </div>
+
+    <div id="tab-precedent" class="tab-panel">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:1rem">
+        <p style="font-size:.78rem;color:var(--text2)">Legal issues flagged as research priorities.</p>
+        <button class="btn" onclick="refreshPrecedent()">Refresh</button>
+      </div>
+      <div id="precedent-content"><div class="empty">Run analysis to generate precedent gap analysis.</div></div>
+    </div>
+
+    <div id="tab-drafts" class="tab-panel">
+      <p style="font-size:.78rem;color:var(--text2);margin-bottom:.75rem">One-click AI-drafted correspondence based on your matter facts.</p>
+      <div style="display:flex;flex-wrap:wrap;gap:6px;margin-bottom:1rem" id="draft-btns">
+        <button class="btn btn-pill" onclick="genDraft('letter of demand')">Letter of demand</button>
+        <button class="btn btn-pill" onclick="genDraft('without prejudice settlement offer')">WP settlement offer</button>
+        <button class="btn btn-pill" onclick="genDraft('notice to produce documents')">Notice to produce</button>
+        <button class="btn btn-pill" onclick="genDraft('request for further particulars')">Request for particulars</button>
+        <button class="btn btn-pill" onclick="genDraft('mediation proposal letter')">Mediation proposal</button>
+        <button class="btn btn-pill" onclick="genDraft('notice of intention to defend')">Notice of defence</button>
+      </div>
+      <div id="draft-output" style="display:none">
+        <div class="draft-output" id="draft-text"></div>
+        <button class="btn" style="margin-top:.5rem" onclick="copyDraft()">Copy to clipboard</button>
+      </div>
+    </div>
+
+    <div id="tab-defensibility" class="tab-panel">
+      <div id="def-content" style="border-left:3px solid var(--border-mid);padding-left:1rem">
+        <p style="font-size:.85rem;line-height:1.75;color:var(--text2);font-style:italic">Run analysis to generate defensibility assessment.</p>
+      </div>
+      <p style="font-size:.68rem;color:var(--text3);margin-top:.75rem">Deliberately cautious. Machine-assisted draft — verify against source materials.</p>
+    </div>
+
+    <div id="tab-chat" class="tab-panel" style="padding:0">
+      <div class="chat-wrap">
+        <div class="chat-msgs" id="chat-msgs">
+          <div class="chat-msg">
+            <div class="chat-avatar ai">AI</div>
+            <div class="chat-bubble">Hello. I'm your matter strategy assistant. Run an analysis first, then ask me anything about the case — facts, evidence gaps, strategy, or legal arguments.</div>
+          </div>
+        </div>
+        <div class="chat-qp" id="chat-qp">
+          <button class="btn btn-pill" onclick="sendQuick('What are the strongest arguments for the plaintiff?')">Plaintiff strengths</button>
+          <button class="btn btn-pill" onclick="sendQuick('What are the biggest risks for the defendant?')">Defendant risks</button>
+          <button class="btn btn-pill" onclick="sendQuick('What evidence is most critical to obtain before trial?')">Critical evidence</button>
+          <button class="btn btn-pill" onclick="sendQuick('Summarise the key legal issues in dispute.')">Key legal issues</button>
+          <button class="btn btn-pill" onclick="sendQuick('Suggest a settlement strategy.')">Settlement strategy</button>
+        </div>
+        <div class="chat-input-row">
+          <input type="text" class="inp" id="chat-input" placeholder="Ask about strategy, evidence, facts…" style="flex:1;margin:0" onkeydown="if(event.key==='Enter')sendChat()"/>
+          <button class="btn btn-primary" id="chat-send" onclick="sendChat()">Send</button>
+        </div>
+      </div>
+    </div>
+
+  </div>
+</div>
+</div>
+
+<script type="module">
+import { store } from './src/store/index.js'
+import { runAnalysisPipeline, generateCrossExam, generateDraftLetter, generatePrecedentGaps } from './src/lib/analysis.js'
+import { extractTextFromFile } from './src/lib/pdfReader.js'
+import { exportCSV, exportPDFReport } from './src/lib/export.js'
+
+// ── Expose to window so inline onclick handlers work ──
+window.store = store
+
+// ── State ──
+const fileTexts = { pleadings: '', defence: '', docs: '' }
+let selectedFact = null
+let currentDraft = ''
+let analysisRunning = false
+
+// ── Dark mode ──
+const prefersDark = window.matchMedia('(prefers-color-scheme: dark)').matches
+if (prefersDark) document.documentElement.classList.add('dark')
+window.toggleDark = () => {
+  document.documentElement.classList.toggle('dark')
+  document.getElementById('dark-btn').textContent = document.documentElement.classList.contains('dark') ? '☀' : '☾'
+}
+
+// ── Tab routing ──
+document.getElementById('tab-bar').addEventListener('click', e => {
+  const btn = e.target.closest('.tab-btn')
+  if (!btn) return
+  document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'))
+  document.querySelectorAll('.tab-panel').forEach(p => p.classList.remove('active'))
+  btn.classList.add('active')
+  document.getElementById('tab-' + btn.dataset.tab).classList.add('active')
+  if (btn.dataset.tab === 'timeline') renderTimeline()
+  if (btn.dataset.tab === 'graph') renderGraph()
+})
+
+// ── Fact filter tabs ──
+document.getElementById('fact-filters').addEventListener('click', e => {
+  const btn = e.target.closest('.btn-pill')
+  if (!btn) return
+  document.querySelectorAll('#fact-filters .btn-pill').forEach(b => b.classList.remove('active'))
+  btn.classList.add('active')
+  const matter = store.activeMatter()
+  if (matter?.analysis) renderFactTable(matter.analysis.facts, btn.dataset.filter)
+})
+
+// ── Store subscription ──
+store.subscribe(state => {
+  // API key
+  const keyEl = document.getElementById('api-key')
+  if (keyEl && document.activeElement !== keyEl) keyEl.value = state.apiKey
+
+  // Matters list
+  renderMatterList(state)
+
+  // Active matter display
+  const matter = state.matters.find(m => m.id === state.activeMatterId)
+  if (matter) {
+    document.getElementById('topbar-title').textContent = matter.name
+    if (matter.analysis) renderAnalysis(matter.analysis, state)
+  }
+
+  renderStatus(state)
+})
+
+// Trigger initial render
+store.subscribe(() => {})
+const initState = store.getState()
+document.getElementById('api-key').value = initState.apiKey
+renderMatterList(initState)
+if (store.activeMatter()?.analysis) {
+  renderAnalysis(store.activeMatter().analysis, initState)
+}
+
+// ── Matter list ──
+function renderMatterList(state) {
+  const el = document.getElementById('matter-list')
+  el.innerHTML = ''
+  if (!state.matters.length) {
+    el.innerHTML = '<p style="font-size:.72rem;color:var(--text3);font-style:italic;padding:2px 4px">No matters yet</p>'
+    return
+  }
+  state.matters.forEach(m => {
+    const div = document.createElement('div')
+    div.className = 'matter-item' + (m.id === state.activeMatterId ? ' active' : '')
+    div.innerHTML = `<span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${m.name}</span>
+      <button class="matter-del" title="Delete" onclick="event.stopPropagation();store.deleteMatter('${m.id}')">✕</button>`
+    div.addEventListener('click', () => store.setActiveMatter(m.id))
+    el.appendChild(div)
+  })
+}
+
+// ── File upload ──
+window.triggerUpload = (slot) => {
+  // click handled by the input directly via onclick on parent div - noop needed
+}
+window.handleFiles = async (slot, files) => {
+  if (!files?.length) return
+  const texts = []
+  for (const file of Array.from(files)) {
+    try {
+      const text = await extractTextFromFile(file)
+      texts.push(`[File: ${file.name}]\n${text}`)
+      const el = document.getElementById('files-' + slot)
+      const d = document.createElement('div')
+      d.className = 'uz-file'
+      d.textContent = '✓ ' + file.name
+      el.appendChild(d)
+    } catch { /* skip */ }
+  }
+  fileTexts[slot] = (fileTexts[slot] ? fileTexts[slot] + '\n\n' : '') + texts.join('\n\n')
+}
+
+// ── New matter ──
+window.newMatter = () => {
+  const id = store.newMatter()
+  document.getElementById('matter-name').value = ''
+  Object.keys(fileTexts).forEach(k => fileTexts[k] = '')
+  ;['pleadings','defence','docs'].forEach(s => {
+    document.getElementById('files-' + s).innerHTML = ''
+    document.getElementById('txt-' + s).value = ''
+  })
+}
+
+// ── Run analysis ──
+window.runAnalysis = async () => {
+  const apiKey = store.getState().apiKey
+  const pleadings = (fileTexts.pleadings + '\n' + document.getElementById('txt-pleadings').value).trim()
+  const defence = (fileTexts.defence + '\n' + document.getElementById('txt-defence').value).trim()
+  const docs = (fileTexts.docs + '\n' + document.getElementById('txt-docs').value).trim()
+
+  if (!apiKey) { store.setStatus('Enter your Groq API key.'); return }
+  if (!pleadings && !defence) { store.setStatus('Provide at least the pleadings or defence.'); return }
+
+  const btn = document.getElementById('run-btn')
+  btn.disabled = true
+  analysisRunning = true
+
+  // Ensure active matter
+  let matterId = store.getState().activeMatterId
+  if (!matterId) matterId = store.newMatter()
+
+  const matterName = document.getElementById('matter-name').value.trim()
+  if (matterName) store.setMatterName(matterId, matterName)
+
+  try {
+    const { result, matterContext } = await runAnalysisPipeline(
+      apiKey, pleadings, defence, docs,
+      (step, model) => store.setStatus(step, model)
+    )
+    store.setAnalysis(matterId, result, matterContext)
+
+    // Seed chat
+    const factSummary = result.facts.map(f => `[${f.id}] ${f.fact} | ${f.pleadedBy} | ${f.status}`).join('\n')
+    const gapSummary = result.missingFacts.map(m => `- ${m.gap}`).join('\n') || 'None identified'
+    store.seedChat(matterId, [
+      { role: 'user', content: `You are a senior legal strategy assistant.\n\nBRIEFING:\n${result.briefing}\n\nFACT MATRIX (${result.facts.length} facts):\n${factSummary}\n\nGAPS:\n${gapSummary}\n\nDEFENSIBILITY:\n${result.defensibility}\n\nAnswer as a senior litigator.`, timestamp: Date.now() },
+      { role: 'assistant', content: 'Understood. I have the full matter context loaded. What would you like to explore?', timestamp: Date.now() },
+    ])
+
+    store.setStatus(`Analysis complete — ${result.facts.length} facts extracted.`)
+  } catch(e) {
+    store.setStatus('Error: ' + e.message)
+  }
+
+  btn.disabled = false
+  analysisRunning = false
+}
+
+// ── Render analysis ──
+function renderAnalysis(a, state) {
+  // Metrics
+  document.getElementById('m-total').textContent = a.facts.length
+  document.getElementById('m-disputed').textContent = a.facts.filter(f => f.status === 'Disputed').length
+  document.getElementById('m-agreed').textContent = a.facts.filter(f => f.status === 'Agreed').length
+  document.getElementById('m-missing').textContent = a.missingFacts.length
+  document.getElementById('m-plaintiff').textContent = (a.plaintiffScore?.overall ?? '—') + (a.plaintiffScore ? '/100' : '')
+  document.getElementById('m-defendant').textContent = (a.defendantScore?.overall ?? '—') + (a.defendantScore ? '/100' : '')
+
+  // Briefing
+  const bt = document.getElementById('briefing-text')
+  bt.textContent = a.briefing
+  bt.style.fontStyle = 'normal'
+  bt.style.color = 'var(--text)'
+
+  // Fact table
+  const filter = document.querySelector('#fact-filters .active')?.dataset.filter ?? 'all'
+  renderFactTable(a.facts, filter)
+
+  // Scorecard
+  renderScorecard(a)
+
+  // Missing facts
+  renderMissing(a)
+
+  // Precedent gaps
+  renderPrecedent(a.precedentGaps ?? [])
+
+  // Defensibility
+  const def = document.getElementById('def-content')
+  def.innerHTML = `<p style="font-size:.85rem;line-height:1.75;color:var(--text);white-space:pre-wrap">${a.defensibility}</p>`
+
+  // Cross-exam select
+  const cx = document.getElementById('cx-fact-select')
+  cx.innerHTML = '<option value="">Select a fact…</option>'
+  a.facts.forEach(f => {
+    const opt = document.createElement('option')
+    opt.value = f.id
+    opt.textContent = `[${f.id}] ${f.fact.slice(0, 70)}${f.fact.length > 70 ? '…' : ''}`
+    cx.appendChild(opt)
+  })
+}
+
+// ── Fact table ──
+function renderFactTable(facts, filter) {
+  const filtered = filter === 'all' ? facts : facts.filter(f => f.status === filter)
+  if (!filtered.length) {
+    document.getElementById('fact-table-wrap').innerHTML = '<div class="empty">No facts match this filter.</div>'
+    return
+  }
+  let html = `<table class="fact-table"><thead><tr>
+    <th>#</th><th>Fact</th><th>Pleaded by</th><th>Status</th><th>Source</th>
+  </tr></thead><tbody>`
+  filtered.forEach(f => {
+    const pc = f.pleadedBy === 'Plaintiff' ? 'b-plaintiff' : f.pleadedBy === 'Defendant' ? 'b-defendant' : 'b-both'
+    const sc = f.status === 'Disputed' ? 'b-disputed' : f.status === 'Agreed' ? 'b-agreed' : 'b-unclear'
+    html += `<tr class="fact-row" data-id="${f.id}">
+      <td style="color:var(--text3);font-family:var(--font-mono);font-size:.72rem">${f.id}</td>
+      <td>${f.fact}</td>
+      <td><span class="badge ${pc}">${f.pleadedBy}</span></td>
+      <td><span class="badge ${sc}">${f.status}</span></td>
+      <td style="color:var(--text3);font-size:.7rem;font-family:var(--font-mono)">${f.source ?? ''}</td>
+    </tr>`
+  })
+  html += '</tbody></table>'
+  document.getElementById('fact-table-wrap').innerHTML = html
+  document.querySelectorAll('.fact-row').forEach(row => {
+    row.addEventListener('click', () => openDetail(parseInt(row.dataset.id)))
+  })
+  closeDetail()
+}
+
+function openDetail(id) {
+  const matter = store.activeMatter()
+  if (!matter?.analysis) return
+  selectedFact = matter.analysis.facts.find(f => f.id === id)
+  if (!selectedFact) return
+  document.querySelectorAll('.fact-row').forEach(r => {
+    r.classList.toggle('selected', parseInt(r.dataset.id) === id)
+  })
+  document.getElementById('detail-fact').textContent = selectedFact.fact
+  const pc = selectedFact.pleadedBy === 'Plaintiff' ? 'b-plaintiff' : selectedFact.pleadedBy === 'Defendant' ? 'b-defendant' : 'b-both'
+  const sc = selectedFact.status === 'Disputed' ? 'b-disputed' : selectedFact.status === 'Agreed' ? 'b-agreed' : 'b-unclear'
+  document.getElementById('detail-meta').innerHTML =
+    `<span class="badge ${pc}">${selectedFact.pleadedBy}</span><span class="badge ${sc}">${selectedFact.status}</span><span style="font-size:.7rem;color:var(--text3);font-family:var(--font-mono)">${selectedFact.source ?? ''}</span>`
+  const evHtml = (selectedFact.evidence ?? []).map(ev => {
+    const cls = ev.type === 'supporting' ? 'ev-icon-s' : ev.type === 'harmful' ? 'ev-icon-h' : 'ev-icon-n'
+    const icon = ev.type === 'supporting' ? '✓' : ev.type === 'harmful' ? '✗' : '○'
+    return `<li style="display:flex;gap:7px;font-size:.77rem;line-height:1.5"><span class="${cls}" style="font-family:var(--font-mono);flex-shrink:0;margin-top:1px">${icon}</span><span>${ev.description}</span></li>`
+  }).join('')
+  document.getElementById('detail-evidence').innerHTML = evHtml || '<li style="color:var(--text3);font-size:.77rem">No evidence items linked.</li>'
+  document.getElementById('detail-notes').textContent = selectedFact.notes ?? '—'
+  document.getElementById('detail-panel').classList.add('open')
+  document.getElementById('detail-panel').scrollIntoView({ behavior: 'smooth', block: 'nearest' })
+}
+
+window.closeDetail = () => {
+  document.getElementById('detail-panel').classList.remove('open')
+  document.querySelectorAll('.fact-row').forEach(r => r.classList.remove('selected'))
+  selectedFact = null
+}
+
+// ── Scorecard ──
+function renderScorecard(a) {
+  const el = document.getElementById('scorecard-content')
+  if (!a.plaintiffScore) { el.innerHTML = '<div class="empty">No scorecard data.</div>'; return }
+
+  const makeCard = (title, scores, fillClass, colour) => {
+    const bars = [
+      ['Factual strength', scores.factualStrength],
+      ['Evidence quality', scores.evidenceQuality],
+      ['Legal exposure', scores.legalExposure],
+    ].map(([lbl, val]) => `
+      <div style="margin-bottom:.65rem">
+        <div style="display:flex;justify-content:space-between;font-size:.7rem;color:var(--text2);margin-bottom:2px"><span>${lbl}</span><span>${val}</span></div>
+        <div class="score-track"><div class="score-fill ${fillClass}" style="width:${val}%"></div></div>
+      </div>`).join('')
+    const strengths = (scores.strengths ?? []).map(s =>
+      `<li style="font-size:.73rem;color:var(--green-text);padding-left:12px;position:relative;margin-bottom:3px;line-height:1.4">
+        <span style="position:absolute;left:0">●</span>${s}</li>`).join('')
+    const weaknesses = (scores.weaknesses ?? []).map(w =>
+      `<li style="font-size:.73rem;color:var(--red-text);padding-left:12px;position:relative;margin-bottom:3px;line-height:1.4">
+        <span style="position:absolute;left:0">●</span>${w}</li>`).join('')
+    return `<div class="card">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:1rem">
+        <span style="font-family:var(--font-d);font-size:.9rem">${title}</span>
+        <span style="font-family:var(--font-d);font-size:1.5rem;${colour}">${scores.overall}<span style="font-size:.75rem;color:var(--text3);font-family:var(--font)">/100</span></span>
+      </div>
+      ${bars}
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:.75rem;margin-top:.75rem">
+        <div><div style="font-size:.62rem;text-transform:uppercase;letter-spacing:.07em;color:var(--text3);margin-bottom:.4rem">Strengths</div><ul style="list-style:none">${strengths || '<li style="font-size:.72rem;color:var(--text3)">None identified</li>'}</ul></div>
+        <div><div style="font-size:.62rem;text-transform:uppercase;letter-spacing:.07em;color:var(--text3);margin-bottom:.4rem">Weaknesses</div><ul style="list-style:none">${weaknesses || '<li style="font-size:.72rem;color:var(--text3)">None identified</li>'}</ul></div>
+      </div>
+    </div>`
+  }
+
+  el.innerHTML =
+    makeCard('Plaintiff', a.plaintiffScore, 'score-fill-blue', 'color:var(--blue-text)') +
+    makeCard('Defendant', a.defendantScore, 'score-fill-purple', 'color:var(--purple-text)')
+}
+
+// ── Timeline (D3) ──
+const PARTY_COLOUR = { Plaintiff:'#1a56b0', Defendant:'#5040c0', Both:'#0d7a72', Neutral:'#78786d' }
+const SIG_R = { high:9, medium:7, low:5 }
+
+window.renderTimeline = function() {
+  const matter = store.activeMatter()
+  if (!matter?.analysis?.timeline?.length) return
+
+  const events = [...matter.analysis.timeline].sort((a,b) => a.date < b.date ? -1 : 1)
+  const svg = d3.select('#timeline-svg')
+  svg.selectAll('*').remove()
+
+  const W = document.getElementById('timeline-svg').clientWidth || 800
+  const H = 220
+  const ml = 20, mr = 20, mt = 40, mb = 60
+  const w = W - ml - mr
+  svg.attr('height', H + mt + mb)
+
+  const g = svg.append('g').attr('transform', `translate(${ml},${mt})`)
+  const x = d3.scalePoint().domain(events.map((_,i) => i)).range([0, w]).padding(.4)
+
+  g.append('line').attr('x1',0).attr('x2',w).attr('y1',H/2).attr('y2',H/2)
+    .attr('stroke','var(--border-mid)').attr('stroke-width',1.5)
+
+  const node = g.selectAll('.ev').data(events).join('g')
+    .attr('transform', (_,i) => `translate(${x(i)},${H/2})`)
+    .style('cursor','pointer')
+
+  node.append('line')
+    .attr('y1', (_,i) => i%2===0 ? -14 : 14).attr('y2',0)
+    .attr('stroke','var(--border-mid)').attr('stroke-width',.8)
+
+  node.append('circle')
+    .attr('r', d => SIG_R[d.significance]??6)
+    .attr('fill', d => PARTY_COLOUR[d.party]??'#78786d')
+    .attr('fill-opacity',.85)
+    .attr('stroke','var(--bg)').attr('stroke-width',1.5)
+
+  node.append('text')
+    .attr('y', (_,i) => i%2===0 ? -22 : 22)
+    .attr('text-anchor','middle').attr('font-size',10).attr('fill','var(--text2)')
+    .attr('dy', (_,i) => i%2===0 ? 0 : '1em')
+    .text(d => d.label.length>22 ? d.label.slice(0,22)+'…' : d.label)
+
+  node.append('text')
+    .attr('y', (_,i) => i%2===0 ? -32 : 36)
+    .attr('text-anchor','middle').attr('font-size',9).attr('fill','var(--text3)')
+    .text(d => d.date)
+
+  const tooltip = document.getElementById('tl-tooltip')
+  node.on('mouseover', (ev, d) => {
+    tooltip.style.opacity = '1'
+    tooltip.innerHTML = `<strong>${d.label}</strong><br>${d.date}<br><em>${d.party}</em>`
+    tooltip.style.left = (ev.offsetX + 12) + 'px'
+    tooltip.style.top = (ev.offsetY - 10) + 'px'
+  }).on('mousemove', ev => {
+    tooltip.style.left = (ev.offsetX + 12) + 'px'
+    tooltip.style.top = (ev.offsetY - 10) + 'px'
+  }).on('mouseleave', () => { tooltip.style.opacity = '0' })
+
+  // Legend
+  const leg = document.getElementById('timeline-legend')
+  leg.innerHTML = Object.entries(PARTY_COLOUR).map(([p,c]) =>
+    `<span style="display:flex;align-items:center;gap:4px"><span style="width:10px;height:10px;border-radius:50%;background:${c};display:inline-block"></span>${p}</span>`).join('')
+
+  // List
+  const list = document.getElementById('timeline-list')
+  list.innerHTML = events.map(ev =>
+    `<div style="display:flex;gap:8px;align-items:flex-start;font-size:.73rem;padding:4px 0;border-bottom:.5px solid var(--border)">
+      <span style="width:8px;height:8px;border-radius:50%;background:${PARTY_COLOUR[ev.party]??'#78786d'};flex-shrink:0;margin-top:3px"></span>
+      <span style="font-weight:500;color:var(--text)">${ev.label}</span>
+      <span style="color:var(--text3);font-family:var(--font-mono);font-size:.68rem;margin-left:auto;white-space:nowrap">${ev.date}</span>
+    </div>`).join('')
+}
+
+// ── Conflict Graph (D3) ──
+window.renderGraph = function() {
+  const matter = store.activeMatter()
+  if (!matter?.analysis?.facts?.length) return
+
+  const a = matter.analysis
+  const nodes = [{ id:'Plaintiff', type:'party' }, { id:'Defendant', type:'party' }]
+  const links = []
+
+  a.facts.forEach(f => {
+    const nid = `F${f.id}`
+    nodes.push({ id: nid, type: 'fact', status: f.status, label: f.fact })
+    if (f.pleadedBy === 'Plaintiff' || f.pleadedBy === 'Both') links.push({ source:'Plaintiff', target: nid, type: f.status })
+    if (f.pleadedBy === 'Defendant' || f.pleadedBy === 'Both') links.push({ source:'Defendant', target: nid, type: f.status })
+    f.evidence.slice(0,2).forEach((ev,i) => {
+      const eid = `E${f.id}-${i}`
+      nodes.push({ id: eid, type: 'evidence', evType: ev.type })
+      links.push({ source: nid, target: eid, type: 'evidence' })
+    })
+  })
+
+  const el = document.getElementById('graph-svg')
+  const W = el.clientWidth || 700
+  const H = 480
+  const svg = d3.select(el).attr('height', H)
+  svg.selectAll('*').remove()
+
+  const linkColour = t => t === 'Disputed' ? '#b02020' : t === 'Agreed' ? '#1a7a42' : t === 'Unclear' ? '#8a5a00' : 'var(--border-mid)'
+  const nodeColour = n => n.type === 'party' ? 'var(--accent)' : n.type === 'evidence' ? '#5040c0' : linkColour(n.status)
+  const nodeR = n => n.type === 'party' ? 16 : n.type === 'evidence' ? 5 : 10
+
+  const sim = d3.forceSimulation(nodes)
+    .force('link', d3.forceLink(links).id(d => d.id).distance(80))
+    .force('charge', d3.forceManyBody().strength(-180))
+    .force('center', d3.forceCenter(W/2, H/2))
+    .force('collision', d3.forceCollide(20))
+
+  const link = svg.append('g').selectAll('line').data(links).join('line')
+    .attr('class','link')
+    .attr('stroke', d => linkColour(d.type))
+    .attr('stroke-width', d => d.type === 'evidence' ? .8 : 1.5)
+    .attr('stroke-dasharray', d => d.type === 'Disputed' ? '4,3' : 'none')
+    .attr('stroke-opacity', d => d.type === 'evidence' ? .4 : .7)
+
+  const nodeG = svg.append('g').selectAll('g').data(nodes).join('g').attr('class','node')
+    .call(d3.drag()
+      .on('start', (ev, d) => { if (!ev.active) sim.alphaTarget(.3).restart(); d.fx=d.x; d.fy=d.y })
+      .on('drag', (ev, d) => { d.fx=ev.x; d.fy=ev.y })
+      .on('end', (ev, d) => { if (!ev.active) sim.alphaTarget(0); d.fx=null; d.fy=null })
+    )
+
+  nodeG.append('circle')
+    .attr('r', nodeR)
+    .attr('fill', nodeColour)
+    .attr('fill-opacity', d => d.type === 'evidence' ? .5 : .85)
+    .attr('stroke','var(--bg)').attr('stroke-width',1.5)
+
+  nodeG.filter(d => d.type === 'party').append('text')
+    .attr('text-anchor','middle').attr('dy','.35em').attr('font-size',10).attr('fill','var(--bg)')
+    .text(d => d.id)
+
+  nodeG.filter(d => d.type === 'fact').append('text')
+    .attr('text-anchor','middle').attr('dy','2.2em').attr('font-size',8).attr('fill','var(--text2)')
+    .text(d => { const f = a.facts.find(f => `F${f.id}` === d.id); return f ? f.fact.slice(0,22)+(f.fact.length>22?'…':'') : '' })
+
+  sim.on('tick', () => {
+    link.attr('x1',d=>d.source.x).attr('y1',d=>d.source.y).attr('x2',d=>d.target.x).attr('y2',d=>d.target.y)
+    nodeG.attr('transform',d=>`translate(${d.x??0},${d.y??0})`)
+  })
+
+  // Legend
+  document.getElementById('graph-legend').innerHTML = [
+    ['Party','var(--accent)'],['Disputed','#b02020'],['Agreed','#1a7a42'],['Unclear','#8a5a00'],['Evidence','#5040c0']
+  ].map(([l,c])=>`<span style="display:flex;align-items:center;gap:4px"><span style="width:10px;height:10px;border-radius:50%;background:${c};display:inline-block"></span>${l}</span>`).join('')
+}
+
+// ── Missing facts ──
+function renderMissing(a) {
+  const el = document.getElementById('missing-content')
+  if (!a.missingFacts?.length) { el.innerHTML = '<div class="empty">No gaps identified.</div>'; return }
+  el.innerHTML = a.missingFacts.map(m =>
+    `<div class="gap-item"><span style="color:var(--amber-text);font-weight:700;flex-shrink:0">!</span>
+    <div><div style="font-size:.82rem;font-weight:500;color:var(--text)">${m.gap}</div>
+    <div style="font-size:.73rem;color:var(--text2);margin-top:2px;line-height:1.5">${m.significance}</div></div></div>`
+  ).join('')
+}
+
+// ── Precedent gaps ──
+function renderPrecedent(gaps) {
+  const el = document.getElementById('precedent-content')
+  if (!gaps?.length) { el.innerHTML = '<div class="empty">No precedent gaps identified.</div>'; return }
+  el.innerHTML = gaps.map(g =>
+    `<div class="prec-item"><div style="font-size:.82rem;font-weight:500;color:var(--text)">${g.issue}</div>
+    <div style="font-size:.73rem;color:var(--text2);margin-top:3px;line-height:1.5">${g.note}</div></div>`
+  ).join('')
+}
+
+window.refreshPrecedent = async () => {
+  const matter = store.activeMatter()
+  if (!matter?.matterContext) { store.setStatus('Run analysis first.'); return }
+  try {
+    const gaps = await generatePrecedentGaps(store.getState().apiKey, matter.matterContext, (s,m) => store.setStatus(s,m))
+    renderPrecedent(gaps)
+  } catch(e) { store.setStatus('Error: ' + e.message) }
+}
+
+// ── Cross-exam ──
+window.crossExFact = () => {
+  if (!selectedFact) return
+  document.getElementById('cx-fact-select').value = selectedFact.id
+  document.getElementById('cx-selected').textContent = selectedFact.fact
+  document.getElementById('cx-selected').style.display = 'block'
+  switchTab('crossex')
+}
+
+window.askAboutFact = () => {
+  if (!selectedFact) return
+  document.getElementById('chat-input').value = `Tell me more about this fact and its strategic significance: "${selectedFact.fact}"`
+  switchTab('chat')
+}
+
+window.genCrossEx = async () => {
+  const matter = store.activeMatter()
+  if (!matter?.analysis) { store.setStatus('Run analysis first.'); return }
+  const factId = parseInt(document.getElementById('cx-fact-select').value)
+  const fact = matter.analysis.facts.find(f => f.id === factId)
+  if (!fact) return
+
+  document.getElementById('cx-selected').textContent = fact.fact
+  document.getElementById('cx-selected').style.display = 'block'
+  document.getElementById('cx-output').innerHTML = '<div style="font-size:.78rem;color:var(--text3);font-style:italic;padding:.5rem 0">Generating…</div>'
+
+  try {
+    const qs = await generateCrossExam(store.getState().apiKey, fact.fact, matter.matterContext, (s,m) => store.setStatus(s,m))
+    document.getElementById('cx-output').innerHTML = qs.map((q,i) =>
+      `<div style="padding:10px 14px;background:var(--bg2);border-radius:var(--r);font-size:.8rem;
+        line-height:1.5;border-left:2px solid var(--accent);margin-bottom:.4rem">
+        <span style="font-family:var(--font-mono);font-size:.68rem;color:var(--text3);margin-right:6px">Q${i+1}</span>${q}
+      </div>`).join('')
+  } catch(e) { store.setStatus('Error: ' + e.message) }
+}
+
+// ── Draft letters ──
+window.genDraft = async (type) => {
+  const matter = store.activeMatter()
+  if (!matter?.matterContext) { store.setStatus('Run analysis first.'); return }
+  document.querySelectorAll('#draft-btns .btn-pill').forEach(b => b.classList.remove('active'))
+  event.target.classList.add('active')
+  document.getElementById('draft-output').style.display = 'none'
+  store.setStatus(`Drafting ${type}…`, 'llama-3.3-70b')
+  try {
+    currentDraft = await generateDraftLetter(store.getState().apiKey, type, matter.matterContext, (s,m) => store.setStatus(s,m))
+    document.getElementById('draft-text').textContent = currentDraft
+    document.getElementById('draft-output').style.display = 'block'
+    store.setStatus('Draft complete.')
+  } catch(e) { store.setStatus('Error: ' + e.message) }
+}
+
+window.copyDraft = async () => {
+  if (!currentDraft) return
+  await navigator.clipboard.writeText(currentDraft)
+  event.target.textContent = 'Copied!'
+  setTimeout(() => event.target.textContent = 'Copy to clipboard', 2000)
+}
+
+// ── Chat ──
+window.sendQuick = (text) => {
+  document.getElementById('chat-input').value = text
+  sendChat()
+}
+
+window.sendChat = async () => {
+  const input = document.getElementById('chat-input')
+  const msg = input.value.trim()
+  if (!msg) return
+  input.value = ''
+
+  const matterId = store.getState().activeMatterId
+  if (!matterId) { appendChatMsg('assistant', 'Run analysis first.'); return }
+
+  const history = store.getState().chatHistories[matterId] ?? []
+  if (history.length < 2) { appendChatMsg('assistant', 'Please run the matter analysis first so I have context.'); return }
+
+  appendChatMsg('user', msg)
+  store.appendChat(matterId, { role: 'user', content: msg, timestamp: Date.now() })
+
+  const thinkEl = appendThinking()
+  document.getElementById('chat-send').disabled = true
+
+  try {
+    const { groqCall } = await import('./src/lib/groq.js')
+    const messages = [...history, { role: 'user', content: msg }].map(m => ({ role: m.role, content: m.content }))
+    const reply = await groqCall(store.getState().apiKey, {
+      model: 'mixtral-8x7b-32768',
+      messages,
+      maxTokens: 1000,
+      temperature: 0.4,
+    })
+    thinkEl.remove()
+    appendChatMsg('assistant', reply)
+    store.appendChat(matterId, { role: 'assistant', content: reply, timestamp: Date.now() })
+    store.trimChat(matterId)
+  } catch(e) {
+    thinkEl.remove()
+    appendChatMsg('assistant', 'Error: ' + e.message)
+  }
+  document.getElementById('chat-send').disabled = false
+}
+
+function appendChatMsg(role, text) {
+  const wrap = document.getElementById('chat-msgs')
+  const div = document.createElement('div')
+  div.className = 'chat-msg' + (role === 'user' ? ' user' : '')
+  div.innerHTML = `<div class="chat-avatar ${role === 'assistant' ? 'ai' : ''}">${role === 'assistant' ? 'AI' : 'You'}</div>
+    <div class="chat-bubble" style="white-space:pre-wrap">${text}</div>`
+  wrap.appendChild(div)
+  wrap.scrollTop = wrap.scrollHeight
+  return div
+}
+
+function appendThinking() {
+  const wrap = document.getElementById('chat-msgs')
+  const div = document.createElement('div')
+  div.className = 'chat-msg'
+  div.innerHTML = `<div class="chat-avatar ai">AI</div><div class="chat-bubble">
+    <span class="thinking-dot"></span><span class="thinking-dot"></span><span class="thinking-dot"></span></div>`
+  wrap.appendChild(div)
+  wrap.scrollTop = wrap.scrollHeight
+  return div
+}
+
+// ── Status ──
+function renderStatus(state) {
+  const s = state ?? store.getState()
+  document.getElementById('status-bar').textContent = s.status
+  const badge = document.getElementById('model-badge')
+  if (s.modelBadge) {
+    badge.textContent = s.modelBadge
+    badge.style.display = 'inline-block'
+  } else {
+    badge.style.display = 'none'
+  }
+}
+
+// ── Exports ──
+window.doExportCSV = () => {
+  const matter = store.activeMatter()
+  if (!matter?.analysis) { store.setStatus('No analysis to export.'); return }
+  exportCSV(matter.analysis.facts, matter.name)
+}
+
+window.doExportPDF = async () => {
+  const matter = store.activeMatter()
+  if (!matter?.analysis) { store.setStatus('No analysis to export.'); return }
+  await exportPDFReport(matter)
+}
+
+// ── Tab helper ──
+function switchTab(name) {
+  document.querySelectorAll('.tab-btn').forEach(b => b.classList.toggle('active', b.dataset.tab === name))
+  document.querySelectorAll('.tab-panel').forEach(p => p.classList.toggle('active', p.id === 'tab-' + name))
+  if (name === 'timeline') renderTimeline()
+  if (name === 'graph') renderGraph()
+}
+window.switchTab = switchTab
+
+// ── Restore API key from store on load ──
+document.getElementById('api-key').value = store.getState().apiKey
+</script>
+</body>
+</html>
